@@ -82,7 +82,17 @@ function render(){
   const shops=isToBuy?`<div class="book-shop-links"><a href="https://www.amazon.co.uk/s?k=${search}" target="_blank" rel="noopener">Amazon</a><a href="https://www.abebooks.co.uk/servlet/SearchResults?kn=${encodeURIComponent(terms)}" target="_blank" rel="noopener">AbeBooks</a><a href="https://www.worldofbooks.com/en-gb/search?q=${search}" target="_blank" rel="noopener">World of Books</a></div>`:'';
   card.innerHTML=`<div class="cover">${cover}</div><div class="info"><div class="title">${esc(b.title)}</div><div class="author">${esc(b.author||'Author unknown')}</div><div class="book-tags"><span class="status-pill ${(b.status||'To Read')==='Read'?'read':(b.status||'To Read')==='Reading'?'reading':isToBuy?'tobuy':''}">${esc(b.status||'To Read')}</span><span class="status-pill format-pill">${esc(b.format||'Paperback')}</span></div>${isToBuy?shops:(b.genre?`<div class="genre">${esc(b.genre)}</div>`:'')}${b.status==='Read'?`<div class="rating-stars card-rating" aria-label="${safeRating(b.rating)?safeRating(b.rating)+' out of 5 stars':'Not yet rated'}">${'★'.repeat(safeRating(b.rating))}${'☆'.repeat(5-safeRating(b.rating))}</div>`:''}</div>`;
   const img=card.querySelector('img');
-  if(img)img.onerror=()=>{img.replaceWith(Object.assign(document.createElement('div'),{className:'placeholder',textContent:b.title||'Cover unavailable'}))};
+  if(img){
+   img.dataset.fallbackTried='0';
+   img.onerror=()=>{
+    if(img.dataset.fallbackTried==='0'){
+     img.dataset.fallbackTried='1';
+     const fallback=coverUrl(b.isbn);
+     if(fallback&&img.src!==fallback){img.src=fallback;return}
+    }
+    img.replaceWith(Object.assign(document.createElement('div'),{className:'placeholder',textContent:b.title||'Cover unavailable'}));
+   };
+  }
   root.append(card);
  }
 }
