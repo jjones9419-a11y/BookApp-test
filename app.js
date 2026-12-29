@@ -223,7 +223,11 @@ document.querySelectorAll('.page-nav button').forEach(button=>button.addEventLis
  document.querySelectorAll('.page-panel').forEach(panel=>{
   const active=panel.id===currentPage+'Page';panel.hidden=!active;panel.classList.toggle('active',active);
  });
+ // Refresh each page when it is opened, so its content is present even
+ // if the browser restored the page without running the initial render.
  if(currentPage==='library')render();
+ if(currentPage==='insights')renderInsights();
+ if(currentPage==='journey')renderJourney();
  if(currentPage==='shelves')renderShelves();
  if(currentPage==='series')renderSeries();
  window.scrollTo({top:0,behavior:'smooth'});
