@@ -24,6 +24,37 @@ let books=[],storageProblem=null;
 const SHOWCASE_BOOKS=[
 ["A Tale of Two Cities","Charles Dickens"],["The Little Prince","Antoine de Saint-Exupéry"],["The Alchemist","Paulo Coelho"],["Harry Potter and the Philosopher's Stone","J. K. Rowling"],["And Then There Were None","Agatha Christie"],["Dream of the Red Chamber","Cao Xueqin"],["The Hobbit","J. R. R. Tolkien"],["Alice's Adventures in Wonderland","Lewis Carroll"],["She: A History of Adventure","H. Rider Haggard"],["The Da Vinci Code","Dan Brown"],["Harry Potter and the Chamber of Secrets","J. K. Rowling"],["The Catcher in the Rye","J. D. Salinger"],["Sophie's World","Jostein Gaarder"],["The Bridges of Madison County","Robert James Waller"],["One Hundred Years of Solitude","Gabriel García Márquez"],["Lolita","Vladimir Nabokov"],["Heidi","Johanna Spyri"],["The Common Sense Book of Baby and Child Care","Benjamin Spock"],["Anne of Green Gables","Lucy Maud Montgomery"],["Black Beauty","Anna Sewell"],["The Name of the Rose","Umberto Eco"],["The Eagle Has Landed","Jack Higgins"],["Watership Down","Richard Adams"],["The Hite Report","Shere Hite"],["Charlotte's Web","E. B. White"],["The Ginger Man","J. P. Donleavy"],["The Purpose Driven Life","Rick Warren"],["The Tale of Peter Rabbit","Beatrix Potter"],["Jonathan Livingston Seagull","Richard Bach"],["The Very Hungry Caterpillar","Eric Carle"],["A Message to Garcia","Elbert Hubbard"],["To Kill a Mockingbird","Harper Lee"],["Flowers in the Attic","V. C. Andrews"],["Cosmos","Carl Sagan"],["Angels & Demons","Dan Brown"],["How to Win Friends and Influence People","Dale Carnegie"],["Alcoholics Anonymous","William Griffith Wilson"],["The BFG","Roald Dahl"],["Fear of Flying","Erica Jong"],["How the Steel Was Tempered","Nikolai Ostrovsky"],["War and Peace","Leo Tolstoy"],["The Adventures of Pinocchio","Carlo Collodi"],["The Diary of Anne Frank","Anne Frank"],["Your Erroneous Zones","Wayne Dyer"],["The Thorn Birds","Colleen McCullough"],["Kane and Abel","Jeffrey Archer"],["The Kite Runner","Khaled Hosseini"],["Valley of the Dolls","Jacqueline Susann"],["The Great Gatsby","F. Scott Fitzgerald"],["Gone with the Wind","Margaret Mitchell"]
 ];
+const SHOWCASE_SHELVES=[
+ 'Modern Classics','Fantasy & Magic','Mystery & Crime','Thought-Provoking','Book Club Picks','Five-Star Reads','Non-Fiction Shelf','Quick & Comfort Reads'
+];
+const SHOWCASE_GENRES=['Classic fiction','Literary fiction','Fantasy','Mystery','Historical fiction','Adventure','Contemporary fiction','Non-fiction','Children’s literature','Thriller'];
+function applyShowcaseProfiles(){
+ const indexByTitle=new Map(SHOWCASE_BOOKS.map((item,i)=>[item[0].toLowerCase(),i]));
+ books.forEach(book=>{
+  const i=indexByTitle.get(String(book.title||'').toLowerCase());
+  if(i===undefined&&!String(book.id||'').startsWith('showcase-'))return;
+  const n=i===undefined?0:i;
+  const choose=[SHOWCASE_SHELVES[n%SHOWCASE_SHELVES.length],SHOWCASE_SHELVES[(n*3+1)%SHOWCASE_SHELVES.length]];
+  if(n%4===0)choose.push(SHOWCASE_SHELVES[7]);
+  if(n%5===0)choose.push('Five-Star Reads');
+  book.shelves=[...new Set(choose)].join(', ');
+  book.genre=book.genre||SHOWCASE_GENRES[n%SHOWCASE_GENRES.length];
+  if(book.status==='Read'){
+   if(!book.rating)book.rating=[5,4,4,5,3,5,4,4,5,3][n%10];
+   if(!book.finishedAt){
+    const year=2023+(n%4),month=(n*5)%12,day=1+((n*7)%25);
+    const d=new Date(year,month,day);book.finishedAt=d.toISOString().slice(0,10);
+   }
+   if(!book.startedAt){const d=new Date(book.finishedAt+'T12:00:00');d.setDate(d.getDate()-12-(n%30));book.startedAt=d.toISOString().slice(0,10)}
+  }else if(book.status==='Reading'&&!book.startedAt){
+   const d=new Date();d.setDate(d.getDate()-(n%21+1));book.startedAt=d.toISOString().slice(0,10);
+  }
+  if(String(book.title||'').startsWith('Harry Potter')){
+   book.seriesName='Harry Potter';book.seriesNumber=book.title.includes('Philosopher')?'1':'2';
+  }
+ });
+ try{localStorage.setItem(DB,JSON.stringify(books))}catch(e){console.warn('Could not save showcase profiles:',e)}
+}
 function seedShowcaseIfEmpty(){
  if(storageProblem||books.length)return;
  const today=new Date();
@@ -526,5 +557,6 @@ async function enrichShowcaseBooks(){
 }
 
 seedShowcaseIfEmpty();
+applyShowcaseProfiles();
 render();
 enrichShowcaseBooks();
