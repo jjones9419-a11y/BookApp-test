@@ -38,14 +38,21 @@ function applyShowcaseProfiles(){
   if(n%4===0)choose.push(SHOWCASE_SHELVES[7]);
   if(n%5===0)choose.push('Five-Star Reads');
   book.shelves=[...new Set(choose)].join(', ');
-  book.genre=book.genre||SHOWCASE_GENRES[n%SHOWCASE_GENRES.length];
+  book.genre=SHOWCASE_GENRES[n%SHOWCASE_GENRES.length];
   if(book.status==='Read'){
-   if(!book.rating)book.rating=[5,4,4,5,3,5,4,4,5,3][n%10];
-   if(!book.finishedAt){
-    const year=2023+(n%4),month=(n*5)%12,day=1+((n*7)%25);
-    const d=new Date(year,month,day);book.finishedAt=d.toISOString().slice(0,10);
+   book.rating=[5,4,4,5,3,5,4,4,5,3][n%10];
+   const now=new Date();
+   let finished;
+   if(n<12){
+    const monthOffset=Math.floor(n/2);
+    finished=new Date(now.getFullYear(),now.getMonth()-monthOffset,3+((n*7)%22));
+   }else{
+    const olderIndex=n-12;
+    finished=new Date(now.getFullYear()-1-(olderIndex%2), (olderIndex*5)%12, 3+((n*7)%22));
    }
-   if(!book.startedAt){const d=new Date(book.finishedAt+'T12:00:00');d.setDate(d.getDate()-12-(n%30));book.startedAt=d.toISOString().slice(0,10)}
+   book.finishedAt=finished.toISOString().slice(0,10);
+   const started=new Date(finished);started.setDate(started.getDate()-12-(n%30));
+   book.startedAt=started.toISOString().slice(0,10);
   }else if(book.status==='Reading'&&!book.startedAt){
    const d=new Date();d.setDate(d.getDate()-(n%21+1));book.startedAt=d.toISOString().slice(0,10);
   }
