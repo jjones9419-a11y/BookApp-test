@@ -452,28 +452,44 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.s
 
 
 async function enrichShowcaseBooks(){
- const showcase=books.filter(b=>b.sampleData||(!b.description&&b.isbn));
+ const showcase=books.filter(b=>b.sampleData||!b.cover||(!b.description&&b.isbn));
  if(!showcase.length)return;
  showcase.forEach(b=>{delete b.sampleData;if(String(b.notes||'').startsWith('SAMPLE DATA'))b.notes='';});
- const batches=[];
- for(let i=0;i<showcase.length;i+=5)batches.push(showcase.slice(i,i+5));
- for(const batch of batches){
-  await Promise.all(batch.map(async book=>{
+ for(let i=0;i<showcase.length;i+=4){
+  await Promise.all(showcase.slice(i,i+4).map(async book=>{
+   const setCover=url=>{if(url)book.cover=String(url).replace(/^http:/,'https:').replace('&amp;','&')};
    try{
-    const query=book.isbn?'isbn:'+encodeURIComponent(book.isbn):'intitle:'+encodeURIComponent('"'+book.title+'"')+'+inauthor:'+encodeURIComponent('"'+(book.author||'')+'"');
-    const response=await fetch('https://www.googleapis.com/books/v1/volumes?q='+query+'&maxResults=5');
-    if(!response.ok)return;
-    const data=await response.json(),items=data.items||[];
-    const item=items.find(x=>(x.volumeInfo?.industryIdentifiers||[]).some(i=>i.type==='ISBN_13'||i.type==='ISBN_10')&&(x.volumeInfo?.imageLinks?.thumbnail||x.volumeInfo?.imageLinks?.smallThumbnail))||items.find(x=>x.volumeInfo?.imageLinks?.thumbnail||x.volumeInfo?.imageLinks?.smallThumbnail)||items[0];
-    if(!item)return;
-    const v=item.volumeInfo||{},ids=v.industryIdentifiers||[];
-    book.isbn=book.isbn||ids.find(i=>i.type==='ISBN_13')?.identifier||ids.find(i=>i.type==='ISBN_10')?.identifier||'';
-    book.cover=book.cover||(v.imageLinks?.thumbnail||v.imageLinks?.smallThumbnail||'').replace('http:','https:');
-    book.description=book.description||v.description||'';
-    book.genre=book.genre||(v.categories||[]).join(', ');
-    book.publisher=book.publisher||v.publisher||'';
-    book.year=book.year||(v.publishedDate||'').slice(0,4);
-   }catch(e){console.warn('Showcase book details could not be refreshed:',book.title,e)}
+    const query=book.isbn?'isbn:'+encodeURIComponent(String(book.isbn).replace(/[- ]/g,'')):'intitle:'+encodeURIComponent(book.title||'')+(book.author?'+inauthor:'+encodeURIComponent(book.author):'');
+    const response=await fetch('https://www.googleapis.com/books/v1/volumes?q='+query+'&maxResults=10');
+    if(response.ok){
+     const data=await response.json(),items=data.items||[];
+     const exact=items.find(x=>String(x.volumeInfo?.title||'').toLowerCase()===String(book.title||'').toLowerCase());
+     const item=exact||items.find(x=>x.volumeInfo?.imageLinks)||items[0];
+     if(item){
+      const v=item.volumeInfo||{},ids=v.industryIdentifiers||[],images=v.imageLinks||{};
+      book.isbn=book.isbn||ids.find(x=>x.type==='ISBN_13')?.identifier||ids.find(x=>x.type==='ISBN_10')?.identifier||'';
+      setCover(images.extraLarge||images.large||images.medium||images.thumbnail||images.smallThumbnail);
+      book.description=book.description||v.description||'';
+      book.genre=book.genre||(v.categories||[]).join(', ');
+      book.publisher=book.publisher||v.publisher||'';
+      book.year=book.year||(v.publishedDate||'').slice(0,4);
+     }
+    }
+   }catch(e){console.warn('Google Books lookup failed:',book.title,e)}
+   if(!book.cover){
+    try{
+     const params=new URLSearchParams({title:book.title||'',author:book.author||'',limit:'8'});
+     const response=await fetch('https://openlibrary.org/search.json?'+params.toString());
+     if(response.ok){
+      const data=await response.json(),docs=data.docs||[];
+      const match=docs.find(d=>d.cover_i)||docs.find(d=>d.isbn?.length);
+      if(match){
+       if(match.cover_i)setCover('https://covers.openlibrary.org/b/id/'+match.cover_i+'-L.jpg');
+       if(!book.isbn&&match.isbn)book.isbn=match.isbn.find(x=>/^978|^979/.test(x))||match.isbn[0]||'';
+      }
+     }
+    }catch(e){console.warn('Open Library cover lookup failed:',book.title,e)}
+   }
   }));
  }
  save();
