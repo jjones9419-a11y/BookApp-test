@@ -459,7 +459,6 @@ async function enrichShowcaseBooks(){
  for(let i=0;i<showcase.length;i+=5)batches.push(showcase.slice(i,i+5));
  for(const batch of batches){
   await Promise.all(batch.map(async book=>{
-   if(!book.isbn&&!book.cover)return;
    try{
     const query=book.isbn?'isbn:'+encodeURIComponent(book.isbn):'intitle:'+encodeURIComponent('"'+book.title+'"')+'+inauthor:'+encodeURIComponent('"'+(book.author||'')+'"');
     const response=await fetch('https://www.googleapis.com/books/v1/volumes?q='+query+'&maxResults=5');
