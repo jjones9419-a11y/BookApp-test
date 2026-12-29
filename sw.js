@@ -1,5 +1,5 @@
 
-const CACHE_NAME = 'my-book-catalogue-preview-shell-v10';
+const CACHE_NAME = 'my-book-catalogue-preview-shell-v11';
 
 const APP_FILES = [
   './',
