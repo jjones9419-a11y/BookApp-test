@@ -110,7 +110,7 @@ function render(){
      const fallback=coverUrl(b.isbn);
      if(fallback&&img.src!==fallback){img.src=fallback;return}
     }
-    img.replaceWith(Object.assign(document.createElement('div'),{className:'placeholder',textContent:b.title||'Cover unavailable'}));
+    const fallbackArt=document.createElement('div');fallbackArt.className='cover-art';fallbackArt.style.setProperty('--jacket-hue',coverHue(b.title));fallbackArt.innerHTML='<span class="cover-art-rule"></span><span class="cover-art-title"></span><span class="cover-art-author"></span><span class="cover-art-rule bottom"></span>';fallbackArt.querySelector('.cover-art-title').textContent=b.title||'Untitled';fallbackArt.querySelector('.cover-art-author').textContent=b.author||'';img.replaceWith(fallbackArt);
    };
   }
   root.append(card);
