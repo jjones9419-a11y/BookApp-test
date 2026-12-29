@@ -461,12 +461,12 @@ async function fetchSampleBook(title,author){
   const response=await fetch('https://www.googleapis.com/books/v1/volumes?q='+q+'&maxResults=5');
   if(response.ok){
    const data=await response.json(),items=data.items||[];
-   const item=items.find(x=>(x.volumeInfo?.industryIdentifiers||[]).some(i=>i.type==='ISBN_13'||i.type==='ISBN_10'))||items[0];
+   const item=items.find(x=>(x.volumeInfo?.industryIdentifiers||[]).some(i=>i.type==='ISBN_13'||i.type==='ISBN_10')&&(x.volumeInfo?.imageLinks?.thumbnail||x.volumeInfo?.imageLinks?.smallThumbnail))||items.find(x=>x.volumeInfo?.imageLinks?.thumbnail||x.volumeInfo?.imageLinks?.smallThumbnail)||items.find(x=>(x.volumeInfo?.industryIdentifiers||[]).some(i=>i.type==='ISBN_13'||i.type==='ISBN_10'))||items[0];
    if(item){
     const v=item.volumeInfo||{},ids=v.industryIdentifiers||[];
     const isbn13=ids.find(i=>i.type==='ISBN_13')?.identifier||'';
     const isbn10=ids.find(i=>i.type==='ISBN_10')?.identifier||'';
-    return {title:v.title||title,author:(v.authors||[author]).join(', '),isbn:isbn13||isbn10,genre:(v.categories||[])[0]||'',publisher:v.publisher||'',year:(v.publishedDate||'').slice(0,4),cover:(v.imageLinks?.thumbnail||'').replace('http:','https:')};
+    return {title:v.title||title,author:(v.authors||[author]).join(', '),isbn:isbn13||isbn10,genre:(v.categories||[])[0]||'',publisher:v.publisher||'',year:(v.publishedDate||'').slice(0,4),cover:(v.imageLinks?.thumbnail||v.imageLinks?.smallThumbnail||'').replace('http:','https:').replace('&amp;','&')};
    }
   }
  }catch(e){console.warn('Sample ISBN lookup failed for '+title,e)}
@@ -474,11 +474,28 @@ async function fetchSampleBook(title,author){
   const response=await fetch('https://openlibrary.org/search.json?title='+encodeURIComponent(title)+'&author='+encodeURIComponent(author)+'&limit=5');
   if(response.ok){
    const data=await response.json(),item=(data.docs||[]).find(x=>x.isbn?.length);
-   if(item)return {title,author,isbn:item.isbn.find(x=>/^978/.test(x))||item.isbn[0],year:item.first_publish_year?String(item.first_publish_year):'',genre:(item.subject||[])[0]||''};
+   if(item){const isbn=item.isbn.find(x=>/^978/.test(x))||item.isbn[0];return {title,author,isbn,year:item.first_publish_year?String(item.first_publish_year):'',genre:(item.subject||[])[0]||'',cover:'https://covers.openlibrary.org/b/isbn/'+encodeURIComponent(isbn)+'-L.jpg?default=false'}}
   }
  }catch(e){console.warn('Open Library ISBN lookup failed for '+title,e)}
  return {title,author,isbn:''};
 }
+
+$('refreshSampleCoversBtn').addEventListener('click',async()=>{
+ const samples=books.filter(b=>b.sampleData&&(!b.cover||!b.isbn));
+ if(!samples.length){alert('All sample books already have a cover link and ISBN recorded.');return}
+ const button=$('refreshSampleCoversBtn');button.disabled=true;let updated=0;
+ for(let i=0;i<samples.length;i++){
+  button.textContent='Finding covers… '+(i+1)+' of '+samples.length;
+  const book=samples[i],meta=await fetchSampleBook(book.title,book.author||'');
+  if(meta.isbn&&!book.isbn)book.isbn=meta.isbn;
+  if(meta.cover)book.cover=meta.cover;
+  else if(book.isbn)book.cover=coverUrl(book.isbn);
+  if(book.cover)updated++;
+ }
+ save();button.disabled=false;button.textContent='Find missing covers';
+ alert('Checked '+samples.length+' sample books and added or refreshed '+updated+' cover links. A few titles may not have a matching cover in the free book catalogues.');
+});
+
 $('sampleDataBtn').addEventListener('click',async()=>{
  const button=$('sampleDataBtn');
  if(books.some(b=>b.sampleData)){alert('Sample books have already been added. They will not be duplicated.');return}
