@@ -106,6 +106,20 @@
 </div>
 </dialog>
 <dialog id="detailDialog"><div class="modal" id="detailContent"></div></dialog>
+<div id="startupError" hidden style="margin:16px;padding:14px;border:1px solid #c88;border-radius:12px;background:#fff0ed;color:#542b27;font:14px/1.5 system-ui">
+ <strong>The test app has hit a loading problem.</strong>
+ <p style="margin:6px 0">Please send me a screenshot of this message so I can fix the cause. Your saved library data has not been changed.</p>
+ <code id="startupErrorDetail" style="display:block;overflow-wrap:anywhere;font-size:11px"></code>
+</div>
+<script>
+function showStartupError(message){
+ var box=document.getElementById('startupError');
+ var detail=document.getElementById('startupErrorDetail');
+ if(box&&detail){box.hidden=false;detail.textContent=String(message||'Unknown loading error');}
+}
+window.addEventListener('error',function(event){showStartupError(event.message||'A script could not load.');});
+window.addEventListener('unhandledrejection',function(event){showStartupError(event.reason&&event.reason.message||event.reason||'A background task failed.');});
+</script>
 <script>
 /* Keep section navigation working even if the main app script encounters an error. */
 document.querySelectorAll('.page-nav button').forEach(function(button){
@@ -123,6 +137,6 @@ document.querySelectorAll('.page-nav button').forEach(function(button){
 });
 </script>
 
-<script src="app.js?v=33" defer></script>
+<script src="app.js?v=34" defer></script>
 </body>
 </html>
