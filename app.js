@@ -21,6 +21,25 @@ $('themeBtn').addEventListener('click',()=>{
 const DB='my-book-catalogue-preview-v1';
 const SAFETY_DB=DB+'-safety-copy';
 let books=[],storageProblem=null;
+const SHOWCASE_BOOKS=[
+["A Tale of Two Cities","Charles Dickens"],["The Little Prince","Antoine de Saint-Exupéry"],["The Alchemist","Paulo Coelho"],["Harry Potter and the Philosopher's Stone","J. K. Rowling"],["And Then There Were None","Agatha Christie"],["Dream of the Red Chamber","Cao Xueqin"],["The Hobbit","J. R. R. Tolkien"],["Alice's Adventures in Wonderland","Lewis Carroll"],["She: A History of Adventure","H. Rider Haggard"],["The Da Vinci Code","Dan Brown"],["Harry Potter and the Chamber of Secrets","J. K. Rowling"],["The Catcher in the Rye","J. D. Salinger"],["Sophie's World","Jostein Gaarder"],["The Bridges of Madison County","Robert James Waller"],["One Hundred Years of Solitude","Gabriel García Márquez"],["Lolita","Vladimir Nabokov"],["Heidi","Johanna Spyri"],["The Common Sense Book of Baby and Child Care","Benjamin Spock"],["Anne of Green Gables","Lucy Maud Montgomery"],["Black Beauty","Anna Sewell"],["The Name of the Rose","Umberto Eco"],["The Eagle Has Landed","Jack Higgins"],["Watership Down","Richard Adams"],["The Hite Report","Shere Hite"],["Charlotte's Web","E. B. White"],["The Ginger Man","J. P. Donleavy"],["The Purpose Driven Life","Rick Warren"],["The Tale of Peter Rabbit","Beatrix Potter"],["Jonathan Livingston Seagull","Richard Bach"],["The Very Hungry Caterpillar","Eric Carle"],["A Message to Garcia","Elbert Hubbard"],["To Kill a Mockingbird","Harper Lee"],["Flowers in the Attic","V. C. Andrews"],["Cosmos","Carl Sagan"],["Angels & Demons","Dan Brown"],["How to Win Friends and Influence People","Dale Carnegie"],["Alcoholics Anonymous","William Griffith Wilson"],["The BFG","Roald Dahl"],["Fear of Flying","Erica Jong"],["How the Steel Was Tempered","Nikolai Ostrovsky"],["War and Peace","Leo Tolstoy"],["The Adventures of Pinocchio","Carlo Collodi"],["The Diary of Anne Frank","Anne Frank"],["Your Erroneous Zones","Wayne Dyer"],["The Thorn Birds","Colleen McCullough"],["Kane and Abel","Jeffrey Archer"],["The Kite Runner","Khaled Hosseini"],["Valley of the Dolls","Jacqueline Susann"],["The Great Gatsby","F. Scott Fitzgerald"],["Gone with the Wind","Margaret Mitchell"]
+];
+function seedShowcaseIfEmpty(){
+ if(storageProblem||books.length)return;
+ const today=new Date();
+ books=SHOWCASE_BOOKS.map(([title,author],i)=>{
+  const status=i<30?'Read':i<40?'Reading':i<48?'To Read':'To Buy';
+  const finished=new Date(2019+(i%7),(i*3)%12,1+((i*7)%26));
+  const started=new Date(finished);started.setDate(started.getDate()-14-(i%45));
+  const iso=d=>d.toISOString().slice(0,10);
+  const book={id:'showcase-'+String(i+1).padStart(2,'0'),title,author,status,format:i%3===0?'Hardback':'Paperback',genre:['Fiction','Classic','Fantasy','Literary fiction','Mystery','Non-fiction'][i%6],added:Date.UTC(2024,0,1)+i*86400000,sampleData:true};
+  if(status==='Read'){book.startedAt=iso(started);book.finishedAt=iso(finished);book.rating=3+(i%3)}
+  if(status==='Reading'){const began=new Date(today);began.setDate(began.getDate()-(i%18+2));book.startedAt=iso(began)}
+  if(title.startsWith('Harry Potter')){book.seriesName='Harry Potter';book.seriesNumber=title.includes('Philosopher')?'1':'2'}
+  return book;
+ });
+ try{localStorage.setItem(DB,JSON.stringify(books))}catch(e){console.warn('Showcase could not be saved locally:',e)}
+}
 try{
  const raw=localStorage.getItem(DB);
  if(raw===null){books=[];}else{
@@ -505,5 +524,6 @@ async function enrichShowcaseBooks(){
  save();
 }
 
+seedShowcaseIfEmpty();
 render();
 enrichShowcaseBooks();
