@@ -62,6 +62,7 @@ const save=()=>{
  }catch(e){alert('The library could not be saved. Your previous saved copy has been left untouched. Please export a backup and check available device storage.')}
 };
 const esc=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function coverHue(value){let hash=0;for(const char of String(value||''))hash=(hash*31+char.charCodeAt(0))|0;return Math.abs(hash)%360}
 function coverUrl(isbn){const clean=String(isbn||'').replace(/[^0-9Xx]/g,'');return clean?'https://covers.openlibrary.org/b/isbn/'+encodeURIComponent(clean)+'-L.jpg?default=false':''}
 function parseShelfNames(value){return [...new Set(String(value||'').split(',').map(name=>name.trim()).filter(Boolean))]}
 function render(){
@@ -94,7 +95,7 @@ function render(){
  for(const b of arr){
   const card=document.createElement('article');card.className='book';card.dataset.bookId=b.id;card.tabIndex=0;card.setAttribute('role','button');card.setAttribute('aria-label','Open details for '+(b.title||'book'));
   const image=b.cover||coverUrl(b.isbn);
-  const cover=image?`<img src="${esc(image)}" alt="Cover of ${esc(b.title)}" loading="lazy">`:`<div class="placeholder">${esc(b.title)}</div>`;
+  const cover=image?`<img src="${esc(image)}" alt="Cover of ${esc(b.title)}" loading="lazy">`:`<div class="cover-art" style="--jacket-hue:${coverHue(b.title)}"><span class="cover-art-rule"></span><span class="cover-art-title">${esc(b.title)}</span><span class="cover-art-author">${esc(b.author||'')}</span><span class="cover-art-rule bottom"></span></div>`;
   const isToBuy=(b.status||'To Read')==='To Buy';
   const terms=[b.title,b.author].filter(Boolean).join(' ')||b.isbn||'';
   const search=encodeURIComponent(b.isbn||terms);
