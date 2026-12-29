@@ -449,4 +449,60 @@ document.querySelectorAll('dialog').forEach(d=>d.addEventListener('close',()=>{
  const m=d.querySelector('.modal');if(m)m.style.maxHeight='';
 }));
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+
+const SAMPLE_BOOKS=[["A Tale of Two Cities","Charles Dickens"],["The Little Prince","Antoine de Saint-Exupéry"],["The Alchemist","Paulo Coelho"],["Harry Potter and the Philosopher's Stone","J. K. Rowling"],["And Then There Were None","Agatha Christie"],["Dream of the Red Chamber","Cao Xueqin"],["The Hobbit","J. R. R. Tolkien"],["Alice's Adventures in Wonderland","Lewis Carroll"],["She: A History of Adventure","H. Rider Haggard"],["The Da Vinci Code","Dan Brown"],["Harry Potter and the Chamber of Secrets","J. K. Rowling"],["The Catcher in the Rye","J. D. Salinger"],["Sophie's World","Jostein Gaarder"],["The Bridges of Madison County","Robert James Waller"],["One Hundred Years of Solitude","Gabriel García Márquez"],["Lolita","Vladimir Nabokov"],["Heidi","Johanna Spyri"],["The Common Sense Book of Baby and Child Care","Benjamin Spock"],["Anne of Green Gables","Lucy Maud Montgomery"],["Black Beauty","Anna Sewell"],["The Name of the Rose","Umberto Eco"],["The Eagle Has Landed","Jack Higgins"],["Watership Down","Richard Adams"],["The Hite Report","Shere Hite"],["Charlotte's Web","E. B. White"],["The Ginger Man","J. P. Donleavy"],["The Purpose Driven Life","Rick Warren"],["The Tale of Peter Rabbit","Beatrix Potter"],["Jonathan Livingston Seagull","Richard Bach"],["The Very Hungry Caterpillar","Eric Carle"],["A Message to Garcia","Elbert Hubbard"],["To Kill a Mockingbird","Harper Lee"],["Flowers in the Attic","V. C. Andrews"],["Cosmos","Carl Sagan"],["Angels & Demons","Dan Brown"],["How to Win Friends and Influence People","Dale Carnegie"],["Alcoholics Anonymous","William Griffith Wilson"],["The BFG","Roald Dahl"],["Fear of Flying","Erica Jong"],["How the Steel Was Tempered","Nikolai Ostrovsky"],["War and Peace","Leo Tolstoy"],["The Adventures of Pinocchio","Carlo Collodi"],["The Diary of Anne Frank","Anne Frank"],["Your Erroneous Zones","Wayne Dyer"],["The Thorn Birds","Colleen McCullough"],["Kane and Abel","Jeffrey Archer"],["The Kite Runner","Khaled Hosseini"],["Valley of the Dolls","Jacqueline Susann"],["The Great Gatsby","F. Scott Fitzgerald"],["Gone with the Wind","Margaret Mitchell"]];
+function sampleDate(start,end){
+ const day=Math.floor(Math.random()*(end-start+1))+start;
+ return new Date(day*86400000).toISOString().slice(0,10);
+}
+async function fetchSampleBook(title,author){
+ const q='intitle:'+encodeURIComponent('"'+title+'"')+'+inauthor:'+encodeURIComponent('"'+author+'"');
+ try{
+  const response=await fetch('https://www.googleapis.com/books/v1/volumes?q='+q+'&maxResults=5');
+  if(response.ok){
+   const data=await response.json(),items=data.items||[];
+   const item=items.find(x=>(x.volumeInfo?.industryIdentifiers||[]).some(i=>i.type==='ISBN_13'||i.type==='ISBN_10'))||items[0];
+   if(item){
+    const v=item.volumeInfo||{},ids=v.industryIdentifiers||[];
+    const isbn13=ids.find(i=>i.type==='ISBN_13')?.identifier||'';
+    const isbn10=ids.find(i=>i.type==='ISBN_10')?.identifier||'';
+    return {title:v.title||title,author:(v.authors||[author]).join(', '),isbn:isbn13||isbn10,genre:(v.categories||[])[0]||'',publisher:v.publisher||'',year:(v.publishedDate||'').slice(0,4),cover:(v.imageLinks?.thumbnail||'').replace('http:','https:')};
+   }
+  }
+ }catch(e){console.warn('Sample ISBN lookup failed for '+title,e)}
+ try{
+  const response=await fetch('https://openlibrary.org/search.json?title='+encodeURIComponent(title)+'&author='+encodeURIComponent(author)+'&limit=5');
+  if(response.ok){
+   const data=await response.json(),item=(data.docs||[]).find(x=>x.isbn?.length);
+   if(item)return {title,author,isbn:item.isbn.find(x=>/^978/.test(x))||item.isbn[0],year:item.first_publish_year?String(item.first_publish_year):'',genre:(item.subject||[])[0]||''};
+  }
+ }catch(e){console.warn('Open Library ISBN lookup failed for '+title,e)}
+ return {title,author,isbn:''};
+}
+$('sampleDataBtn').addEventListener('click',async()=>{
+ const button=$('sampleDataBtn');
+ if(books.some(b=>b.sampleData)){alert('Sample books have already been added. They will not be duplicated.');return}
+ if(!confirm('Add 50 fictional sample books to this test library? Existing books will be kept. Dates will be randomly generated.'))return;
+ button.disabled=true;button.textContent='Loading sample books…';
+ const created=[],now=Date.now(),day=86400000;
+ for(let i=0;i<SAMPLE_BOOKS.length;i++){
+  const [title,author]=SAMPLE_BOOKS[i];
+  button.textContent='Finding ISBNs… '+(i+1)+' of '+SAMPLE_BOOKS.length;
+  const meta=await fetchSampleBook(title,author);
+  const status=i<30?'Read':i<40?'Reading':i<48?'To Read':'To Buy';
+  const start=Date.UTC(2019,0,1)/day+Math.floor(Math.random()*2300);
+  const startedAt=status==='To Buy'||status==='To Read'?'':sampleDate(start,Math.floor(now/day));
+  const finishedAt=status==='Read'?sampleDate(start+1,Math.min(Math.floor(now/day),start+180)):'';
+  const series=title.startsWith('Harry Potter')?'Harry Potter':'';
+  const seriesNumber=title.includes("Philosopher's Stone")?'1':title.includes('Chamber of Secrets')?'2':'';
+  const shelves=i%4===0?'Classics':i%4===1?'Bestsellers':i%4===2?'Book club':'';
+  created.push({id:'sample-'+(i+1),title:meta.title||title,author:meta.author||author,isbn:meta.isbn||'',genre:meta.genre||'',publisher:meta.publisher||'',year:meta.year||'',cover:meta.cover||'',format:'Paperback',status,startedAt,finishedAt,rating:status==='Read'?1+Math.floor(Math.random()*5):0,seriesName:series,seriesNumber,shelves,notes:'SAMPLE DATA — fictional reading dates for app testing.',added:now+i,sampleData:true});
+ }
+ const missing=created.filter(b=>!b.isbn).length;
+ books=books.concat(created);
+ save();
+ button.disabled=false;button.textContent='＋ Load 50 sample books';
+ alert('Added '+created.length+' sample books. '+(created.length-missing)+' ISBNs found; '+missing+' could not be matched automatically. All dates are fictional test dates.');
+});
+
 render();
